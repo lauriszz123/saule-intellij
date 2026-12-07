@@ -44,30 +44,31 @@ object SauleProjectScaffolder {
 
     private const val GITIGNORE = "*.log\n"
 
+    // Laid out as `saule fmt` prints it, two spaces and all. Format on save is
+    // on by default, and a file that the first save rewrites from top to
+    // bottom is a poor first thing to be shown.
     private val MAIN_SAU = """
         --[[
         Entry point.
-
-        The `Main` class with a `static fn main()` is the default entry point for a Saule.
+        A `Main` class with a `static fn main()` is where a Saule program starts.
         ]]
-
         class Greeter
-            local who: string
+          local who: string
 
-            fn init(who: string)
-                self.who = who
-            end
+          fn init(who: string)
+            self.who = who
+          end
 
-            fn greet()
-                println("Hello, " .. self.who)
-            end
+          fn greet()
+            println("Hello, " .. self.who)
+          end
         end
 
         class Main
-            static fn main()
-                local g: Greeter = Greeter("world")
-                g.greet()
-            end
+          static fn main()
+            local g: Greeter = Greeter("world")
+            g.greet()
+          end
         end
     """.trimIndent() + "\n"
 }

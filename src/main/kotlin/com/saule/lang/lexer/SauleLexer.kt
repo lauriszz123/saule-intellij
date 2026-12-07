@@ -147,8 +147,18 @@ class SauleLexer : LexerBase() {
             i++
             while (i < endOffset && buffer[i].isDigit()) i++
         }
-        // No exponent notation: `1e5` is the integer `1` followed by the
-        // identifier `e5`, exactly as `Lexer::number` reads it.
+        // Exponent: `1e9`, `1.5e-3`, `6E+23`. Always a float, as
+        // `Lexer::number` reads it, and only when a digit really follows
+        // the `e` and its optional sign: `1end` stays `1` then `end`.
+        if (i < endOffset && (buffer[i] == 'e' || buffer[i] == 'E')) {
+            var j = i + 1
+            if (j < endOffset && (buffer[j] == '+' || buffer[j] == '-')) j++
+            if (j < endOffset && buffer[j].isDigit()) {
+                isFloat = true
+                while (j < endOffset && buffer[j].isDigit()) j++
+                i = j
+            }
+        }
 
         // Trailing `f` / `F` suffix forces a float, so `1f` is `1.0`. Only a
         // suffix when no further identifier character follows, which keeps
@@ -170,6 +180,16 @@ class SauleLexer : LexerBase() {
         val text = buffer.subSequence(tokenStart, tokenEnd).toString()
 
         currentToken = when {
+            // Straight after a `.` or a `?.` a word is a member's name,
+            // whatever it spells: `String.match(s, p)` is a call, not the
+            // start of a `match`. The parser reads it the same way
+            // (`Parser::member_name`). `super` keeps its colour, because
+            // `self.super(...)` is the parent's constructor and not a field.
+            followsMemberDot() && text != "super" -> when {
+                text[0].isUpperCase() -> T.TYPE_REF
+                followedByCallParen(i) -> T.FUNCTION_CALL
+                else -> T.IDENTIFIER
+            }
             text in T.CONSTANT_KEYWORDS -> T.CONSTANT           // true/false/nil (before types: `nil`)
             text in T.CONTROL_KEYWORDS -> T.KW_CONTROL
             text in T.DECL_KEYWORDS -> T.KW_DECL
@@ -180,6 +200,16 @@ class SauleLexer : LexerBase() {
             followedByCallParen(i) -> T.FUNCTION_CALL
             else -> T.IDENTIFIER
         }
+    }
+
+    /**
+     * True if the token being scanned starts right after a member dot: `.`
+     * or `?.`, and not the second dot of `..`.
+     */
+    private fun followsMemberDot(): Boolean {
+        val dot = tokenStart - 1
+        if (dot < 0 || buffer[dot] != '.') return false
+        return dot == 0 || buffer[dot - 1] != '.'
     }
 
     /**
@@ -213,11 +243,25 @@ class SauleLexer : LexerBase() {
                 }
             } else if (!isTypeArgChar(c)) {
                 return false
+            } else if (isIdentStart(c) && (j == 0 || !isIdentPart(buffer[j - 1]))) {
+                // A whole word. Type arguments are names and `fn`; `and`,
+                // `or`, `not` and the rest belong to an expression, so
+                // `a < b and c > (d)` is two comparisons, as the parser says.
+                var k = j + 1
+                while (k < endOffset && isIdentPart(buffer[k])) k++
+                val word = buffer.subSequence(j, k).toString()
+                if (word != "fn" && word != "nil" && isReserved(word)) return false
+                j = k
+                continue
             }
             j++
         }
         return false
     }
+
+    private fun isReserved(word: String): Boolean =
+        word in T.CONTROL_KEYWORDS || word in T.DECL_KEYWORDS || word in T.OPERATOR_KEYWORDS ||
+            word in T.SELF_KEYWORDS || word in T.CONSTANT_KEYWORDS
 
     /** Offset of the first non-blank character at/after [from], within the line. */
     private fun skipBlanks(from: Int): Int {

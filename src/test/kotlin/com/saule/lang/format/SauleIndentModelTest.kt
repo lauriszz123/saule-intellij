@@ -364,6 +364,21 @@ class SauleIndentModelTest {
     }
 
     @Test
+    fun `a blank line after open brackets is one level in, however many opened`() {
+        // The line Enter has just made, before anything is typed on it. It is
+        // where the next word goes, so it has that word's indent already.
+        assertEquals(SauleIndent(0, 1), indentOfLine("call(\n\n", 1))
+        assertEquals(SauleIndent(0, 1), indentOfLine("HStack(children: {\n\n", 1))
+        assertEquals(SauleIndent(0, 1), indentOfLine("f(g(h(\n\n", 1))
+        assertEquals(SauleIndent(1, 1), indentOfLine("fn f()\n  call(a, {\n\n", 2))
+        // The same line with a word on it, and with the closers on it.
+        assertEquals(SauleIndent(0, 1), indentOfLine("HStack(children: {\n  a\n", 1))
+        assertEquals(SauleIndent(0, 0), indentOfLine("HStack(children: {\n})\n", 1))
+        // And a second blank line under the first.
+        assertEquals(SauleIndent(0, 1), indentOfLine("HStack(children: {\n\n\n", 2))
+    }
+
+    @Test
     fun `a closer typed at the body indent still resolves one level out`() {
         // What the editor sees mid-keystroke: Enter has indented the line to
         // the body level and the closer has just been typed into it. The

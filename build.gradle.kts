@@ -35,12 +35,15 @@ dependencies {
         instrumentationTools()
         pluginVerifier()
 
-        // Puts the platform (and JUnit 4) on the test classpath. The indent
-        // model tests need nothing more than that — no IDE fixture.
+        // Puts the platform (and JUnit 4) on the test classpath. The model,
+        // lexer and toolchain tests need nothing more than that; the editor
+        // and run-configuration tests start a headless IDE on top of it.
         testFramework(TestFrameworkType.Platform)
     }
 
     testImplementation("junit:junit:4.13.2")
+    // The platform's test fixtures refer to this and do not bring it along.
+    testImplementation("org.opentest4j:opentest4j:1.3.0")
 }
 
 tasks.test {

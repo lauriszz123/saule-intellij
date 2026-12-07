@@ -66,9 +66,11 @@ object SauleIndentModel {
      * statements, and the arm is closed by the next `case` or by the `match`'s
      * `end` rather than by one of its own.
      *
-     * [LOOP_HEADER] is a `for` / `while` block whose header has not reached its
-     * `do` yet. It is a block like any other — it just remembers that the next
-     * `do` belongs to the header and so must not open a second one.
+     * [LOOP_HEADER] is a `for` / `while` whose header has not reached its
+     * `do` yet, and [IF_HEADER] an `if` / `elseif` that has not reached its
+     * `then`. Neither is a level until then: a condition broken inside a
+     * call's brackets is one level in from the keyword, where `saule fmt`
+     * puts it, and the body after the `do` or the `then` is one level in too.
      *
      * The rest are what keep this in step with `saule fmt`:
      *
@@ -84,6 +86,7 @@ object SauleIndentModel {
     private enum class Frame {
         BLOCK,
         LOOP_HEADER,
+        IF_HEADER,
         INTERFACE,
         CASE,
         BRACKET,
@@ -105,6 +108,26 @@ object SauleIndentModel {
         }
     }
 
+    /**
+     * A line has ended with brackets still undecided: their contents start
+     * on the next line.
+     *
+     * However many opened on that line, the contents are one level in, not
+     * one per bracket: `HStack(children: {` steps what follows in once, and
+     * the `})` that closes both sits back where the line began. So the
+     * innermost bracket carries the level and the ones it opened inside
+     * carry none.
+     */
+    private fun settleBrackets(stack: ArrayList<Frame>) {
+        var i = stack.lastIndex
+        var innermost = true
+        while (i >= 0 && stack[i] == Frame.BRACKET) {
+            stack[i] = if (innermost) Frame.SETTLED_BRACKET else Frame.HUGGED_BRACKET
+            innermost = false
+            i--
+        }
+    }
+
     /** Push a frame that opens a block, which hugs any bracket still undecided. */
     private fun pushBlock(stack: ArrayList<Frame>, frame: Frame) {
         decideBrackets(stack, Frame.HUGGED_BRACKET)
@@ -112,7 +135,7 @@ object SauleIndentModel {
     }
 
     /** Keywords that open a block closed by `end` (or, for `repeat`, `until`). */
-    private val BLOCK_OPENERS = setOf("class", "enum", "if", "repeat", "try", "match")
+    private val BLOCK_OPENERS = setOf("class", "enum", "repeat", "try", "match")
 
     /**
      * Loop keywords, whose header runs up to a `do`.
@@ -176,8 +199,7 @@ object SauleIndentModel {
      */
     fun indentForLine(text: CharSequence, lineStart: Int, lineEnd: Int): SauleIndent {
         val stack = ArrayList<Frame>()
-        val lexer = SauleLexer()
-        lexer.start(text, 0, text.length, 0)
+        val all = tokens(text, lineEnd)
 
         var firstOnLine: String? = null
         var previous: String? = null
@@ -187,33 +209,53 @@ object SauleIndentModel {
         // nothing. An alias is one line and begins it — `type`, or
         // `export type` — so this lasts until the next line break.
         var inAlias = false
-        while (true) {
-            val type: IElementType = lexer.tokenType ?: break
-            val start = lexer.tokenStart
-            if (start >= lineEnd) break
-            if (isSignificant(type)) {
-                val word = text.subSequence(start, lexer.tokenEnd).toString()
-                val newLine = (previousStart until start).any { text[it] == '\n' }
-                if (newLine) decideBrackets(stack, Frame.SETTLED_BRACKET)
-                if (start >= lineStart) {
-                    firstOnLine = word
-                    break
-                }
-                if (newLine || previous == null) inAlias = false
-                if (word == "type" && (newLine || previous == null || previous == "export")) {
-                    inAlias = true
-                }
-                apply(word, previous, beforePrevious, stack, newLine, inAlias)
-                beforePrevious = previous
-                previous = word
-                previousStart = start
+        // One entry per bracket still open, true where it is the parameter
+        // list of a function *type*. Everything inside such a list is a type
+        // as well, so a `fn` there opens nothing either:
+        // `open: fn(string, fn(string) -> nil)`.
+        val typeLists = ArrayList<Boolean>()
+        var lastFnWasType = false
+        for (index in all.indices) {
+            val (word, start) = all[index]
+            val newLine = (previousStart until start).any { text[it] == '\n' }
+            if (newLine) settleBrackets(stack)
+            if (start >= lineStart) {
+                firstOnLine = word
+                break
             }
-            lexer.advance()
+            if (newLine || previous == null) inAlias = false
+            if (word == "type" && (newLine || previous == null || previous == "export")) {
+                inAlias = true
+            }
+            val inTypeList = typeLists.lastOrNull() == true
+            val depth = stack.size
+            val typeOnly = inAlias || inTypeList ||
+                (word == "fn" && previous == ":" && listClosesOnLine(text, all, index))
+            apply(word, previous, beforePrevious, stack, newLine, typeOnly)
+            when {
+                // A `fn` that opened nothing was read as a type.
+                word == "fn" -> lastFnWasType = stack.size == depth
+                word in OPEN_BRACKETS ->
+                    typeLists.add(inTypeList || (previous == "fn" && lastFnWasType))
+                word in CLOSE_BRACKETS -> if (typeLists.isNotEmpty()) typeLists.removeLast()
+            }
+            beforePrevious = previous
+            previous = word
+            previousStart = start
+        }
+        // A line with nothing on it yet, which is every line Enter has just
+        // made. No token of its own came by to say that the line before it
+        // had ended, so say it here: `f({` and Enter is one level in, as it
+        // is once a word is typed there, and not one level for each bracket.
+        if (firstOnLine == null &&
+            (previousStart until minOf(lineStart, text.length)).any { text[it] == '\n' }
+        ) {
+            settleBrackets(stack)
         }
 
         val brackets = stack.count { it == Frame.BRACKET || it == Frame.SETTLED_BRACKET }
         val blocks = stack.count {
-            it == Frame.BLOCK || it == Frame.LOOP_HEADER || it == Frame.INTERFACE || it == Frame.CASE
+            it == Frame.BLOCK || it == Frame.INTERFACE || it == Frame.CASE
         }
         val top = stack.lastOrNull()
 
@@ -236,9 +278,70 @@ object SauleIndentModel {
         )
     }
 
+    /** A token that matters to the block structure: its text and where it starts. */
+    private data class Word(val word: String, val start: Int)
+
+    /**
+     * The significant tokens of [text] that start before [limit], in order.
+     *
+     * A word written straight after a `.` or a `?.` is a member's name,
+     * whatever it spells: `String.match(s, p)` calls a function and opens no
+     * `match`, and `range.end` closes nothing. The parser reads it the same
+     * way (`Parser::member_name`), and only when nothing stands between the
+     * dot and the word. Such a word is handed on with its dot, so that it is
+     * no keyword to anything that asks.
+     */
+    private fun tokens(text: CharSequence, limit: Int): List<Word> {
+        val out = ArrayList<Word>()
+        val lexer = SauleLexer()
+        lexer.start(text, 0, text.length, 0)
+        var dotEnd = -1
+        while (true) {
+            val type: IElementType = lexer.tokenType ?: break
+            val start = lexer.tokenStart
+            if (start >= limit) break
+            val word = text.subSequence(start, lexer.tokenEnd).toString()
+            if (isSignificant(type)) {
+                val member = dotEnd == start && (word[0] == '_' || word[0].isLetter())
+                out.add(Word(if (member) ".$word" else word, start))
+            }
+            dotEnd = if (word == "." || word == "?.") lexer.tokenEnd else -1
+            lexer.advance()
+        }
+        return out
+    }
+
     /** Whitespace and comments carry no block structure. */
     private fun isSignificant(type: IElementType): Boolean =
         type != TokenType.WHITE_SPACE && type != T.LINE_COMMENT && type != T.BLOCK_COMMENT
+
+    /**
+     * Whether the bracket around the `fn` at [index] closes on the `fn`'s own
+     * line, with no `end` before it does.
+     *
+     * `name: fn(…)` inside brackets is written two ways. As an argument or a
+     * table entry it is a function with a body, `onTap: fn() … end`, and the
+     * body's `end` comes before the bracket closes, on that line or a later
+     * one. As a parameter of an arrow function it is a type and has no body:
+     * `(done: fn(string) -> nil) => nil`. Nothing before the `fn` tells the
+     * two apart, so this reads on to the end of the line.
+     */
+    private fun listClosesOnLine(text: CharSequence, all: List<Word>, index: Int): Boolean {
+        var depth = 0
+        for (i in index + 1 until all.size) {
+            if ((all[i - 1].start until all[i].start).any { text[it] == '\n' }) return false
+            val word = all[i].word
+            when {
+                word == "end" -> return false
+                word in OPEN_BRACKETS -> depth++
+                word in CLOSE_BRACKETS -> {
+                    if (depth == 0) return true
+                    depth--
+                }
+            }
+        }
+        return false
+    }
 
     private fun apply(
         word: String,
@@ -273,6 +376,12 @@ object SauleIndentModel {
                     pushBlock(stack, Frame.FN_HEADER)
                 }
             }
+            word == "if" -> pushBlock(stack, Frame.IF_HEADER)
+            // The block it continues is a header again until this `then`.
+            word == "elseif" ->
+                if (stack.lastOrNull() == Frame.BLOCK) stack[stack.lastIndex] = Frame.IF_HEADER
+            word == "then" ->
+                if (stack.lastOrNull() == Frame.IF_HEADER) stack[stack.lastIndex] = Frame.BLOCK
             word in BLOCK_OPENERS -> pushBlock(stack, Frame.BLOCK)
             word in LOOP_OPENERS -> pushBlock(stack, Frame.LOOP_HEADER)
             // Closing a loop header costs nothing — `for`/`while` opened the
@@ -291,7 +400,15 @@ object SauleIndentModel {
                 }
                 stack.add(Frame.CASE)
             }
-            word in OPEN_BRACKETS -> stack.add(Frame.BRACKET)
+            word in OPEN_BRACKETS -> {
+                // `Dropdown(items) do (index: integer)`: a trailing block
+                // that takes parameters. Like a `fn`, its body starts once
+                // the list has closed.
+                if (word == "(" && previous == "do" && stack.lastOrNull() == Frame.BLOCK) {
+                    stack[stack.lastIndex] = Frame.FN_HEADER
+                }
+                stack.add(Frame.BRACKET)
+            }
             word in CLOSE_BRACKETS -> if (isBracket(stack.lastOrNull())) {
                 stack.removeAt(stack.lastIndex)
                 if (stack.lastOrNull() == Frame.FN_HEADER) stack[stack.lastIndex] = Frame.BLOCK
@@ -309,6 +426,7 @@ object SauleIndentModel {
             stack.last() != Frame.BLOCK &&
             stack.last() != Frame.FN_HEADER &&
             stack.last() != Frame.LOOP_HEADER &&
+            stack.last() != Frame.IF_HEADER &&
             stack.last() != Frame.INTERFACE
         ) {
             stack.removeLast()

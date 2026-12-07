@@ -21,6 +21,20 @@ class SauleCommandLineState(
 ) : CommandLineState(environment) {
 
     override fun startProcess(): ProcessHandler {
+        val handler = KillableColoredProcessHandler(commandLine())
+        ProcessTerminatedListener.attach(handler)
+        return handler
+    }
+
+    /**
+     * The command this configuration runs: `saule run [script] [-- args]`, in
+     * the directory the program should see as its own.
+     *
+     * Apart from [startProcess] so that it can be asked for without starting
+     * anything.
+     */
+    @Throws(ExecutionException::class)
+    internal fun commandLine(): GeneralCommandLine {
         val project = environment.project
 
         val located = if (config.exePath.isNotBlank()) {
@@ -69,8 +83,6 @@ class SauleCommandLineState(
             cmd.addParameters(ParametersListUtil.parse(config.programArguments))
         }
 
-        val handler = KillableColoredProcessHandler(cmd)
-        ProcessTerminatedListener.attach(handler)
-        return handler
+        return cmd
     }
 }

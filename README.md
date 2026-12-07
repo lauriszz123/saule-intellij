@@ -167,11 +167,34 @@ To hack on the plugin in a sandbox IDE with it preloaded:
 ./gradlew runIde
 ```
 
-The indent model tests need no IDE fixture:
+## Tests
 
 ```bash
 ./gradlew test
 ```
+
+One command runs everything; it needs JDK 21 and nothing else. The first run
+downloads the IDE it tests against.
+
+- **`SauleLexerTest`** holds the lexer to the language's own. `tokens.sau` has
+  every kind of token and `tokens.txt` is what the real lexer makes of it; both
+  are copies of `grammar/conformance/` in the
+  [saule](https://github.com/lauriszz123/saule) repository.
+- **`SauleIndentModelTest`** holds the indentation to `saule fmt`.
+  `indent-conformance.sau` is laid out exactly as the formatter prints it, and
+  the model has to give every line the indent it has.
+- **`SauleSyntaxHighlighterTest`** checks that every kind of token has a colour
+  and that every colour is on the settings page.
+- **`SauleEditorTest`** and **`SauleRunConfigurationTest`** start a headless
+  IDE with the plugin loaded from `plugin.xml` and use it: type a program and
+  read the indentation, press Enter between brackets, toggle comments, match
+  brackets, make a run configuration from a file and read the command it runs.
+- **`SauleProjectScaffolderTest`** writes a new project and, when `saule` is
+  installed (`PATH` or `~/.saule/bin`), checks it, runs it and formats it.
+  Without `saule` those three are skipped.
+- **`SauleToolchainTest`** covers which binary is run, and which is not.
+
+Run it before building a release with `./gradlew buildPlugin`.
 
 ## Versioning
 
@@ -260,7 +283,7 @@ saule-intellij/
 │  └─ resources/
 │     ├─ META-INF/plugin.xml
 │     └─ icons/saule.svg
-└─ src/test/kotlin/     SauleIndentModelTest (`./gradlew test`)
+└─ src/test/            the tests and their fixtures (`./gradlew test`)
 ```
 
 ## License

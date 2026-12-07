@@ -16,7 +16,8 @@ internal object SauleReindent {
 
     /**
      * Re-indent the line containing [offset] and keep the caret where it was
-     * relative to the line's text. Returns `true` if the document changed.
+     * relative to the text around it, on this line or on another. Returns
+     * `true` if the document changed.
      */
     fun line(project: Project, editor: Editor, offset: Int): Boolean {
         val document = editor.document
@@ -40,9 +41,14 @@ internal object SauleReindent {
 
         // The caret only needs nudging when it sat at or after the indent; a
         // caret parked inside the old whitespace lands at the new end of it.
+        // One on an earlier line has nothing to do with this one and stays.
         val shift = wanted.length - existing.length
-        val newCaret = if (caret >= contentStart) caret + shift else lineStart + wanted.length
-        editor.caretModel.moveToOffset(newCaret.coerceIn(lineStart, document.textLength))
+        val newCaret = when {
+            caret < lineStart -> caret
+            caret >= contentStart -> caret + shift
+            else -> lineStart + wanted.length
+        }
+        editor.caretModel.moveToOffset(newCaret.coerceIn(0, document.textLength))
         return true
     }
 

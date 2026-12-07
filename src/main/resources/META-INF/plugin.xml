@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.saule.lang</id>
     <name>Saule</name>
-    <version>26.25</version>
+    <version>26.35</version>
     <vendor url="https://github.com/lauriszz123/saule">Saule</vendor>
 
     <description><![CDATA[
@@ -15,20 +15,22 @@
 
     <change-notes><![CDATA[
         <ul>
-          <li>Built for Saule 26.25. Imports name the module first
-          (<code>from shine import Window</code>); <code>import shine</code> brings in
-          everything <code>shine</code> exports and also keeps <code>shine.Window</code>
-          working; re-exports are written <code>export from</code>.</li>
-          <li>Completion after <code>from uikit </code> offers <code>import</code>, and
-          suggestions rank what fits first: the parameter's type, a condition's
-          boolean, and names spelled the way you started typing.</li>
-          <li>Pressing Enter indents where <code>saule fmt</code> will put the line, and
-          continuation lines default to one indent level. Saved Code Style settings
-          still apply.</li>
-          <li>The Code Style and Color Scheme previews use the new import syntax.</li>
-          <li>Typing a <code>from …</code> line under an <code>import</code> no longer
-          flags the import above it, and completion works on the <code>from</code>
-          line.</li>
+          <li>Built for Saule 26.35. Highlighting for <code>type</code> and
+          <code>is</code>: <code>type Name = T</code> declares an alias, and
+          <code>v is T</code> tests a type.</li>
+          <li>A keyword written after a dot is highlighted as the member it is:
+          <code>String.match(s, p)</code> and <code>range.end</code> were coloured as a
+          <code>match</code> and an <code>end</code>, and indented the lines after them.</li>
+          <li>A float with an exponent (<code>1e9</code>, <code>1.5e-3</code>) is one
+          number, and <code>a &lt; b and c &gt; (d)</code> is two comparisons, not a call
+          with type arguments.</li>
+          <li>Enter indents where <code>saule fmt</code> puts the line after two brackets
+          opened on one line, between <code>[</code> and <code>]</code>, in a condition
+          broken across lines inside a call, and in a trailing block that takes
+          parameters. A <code>fn</code> type in a parameter list, a table's type or an
+          alias no longer indents the next line as if it opened a block.</li>
+          <li>A new project's starting program is laid out as <code>saule fmt</code>
+          prints it, so the first save does not rewrite it.</li>
         </ul>
     ]]></change-notes>
 

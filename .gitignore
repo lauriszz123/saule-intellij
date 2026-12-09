@@ -2,6 +2,7 @@
 .gradle/
 build/
 .intellijPlatform/
+.kotlin/
 !gradle/wrapper/gradle-wrapper.jar
 .idea/
 *.iml

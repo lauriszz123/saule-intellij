@@ -14,6 +14,25 @@ import org.junit.Test
 class SauleIndentModelTest {
 
     @Test
+    fun `const declarations open nothing`() = assertRoundTrips(
+        """
+        export const NAME = "rows"
+        const LIMIT: integer = 8
+
+        class Box
+          static const max: integer = 4
+          static local const secret: integer = 1
+          const id: integer
+
+          fn init(id: integer)
+            const doubled = id * 2
+            self.id = doubled
+          end
+        end
+        """
+    )
+
+    @Test
     fun `class body and methods`() = assertRoundTrips(
         """
         export class Warrior extends Entity

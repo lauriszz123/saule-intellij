@@ -59,8 +59,8 @@ object SauleTokenTypes {
         "match", "case", "when",
     )
     val DECL_KEYWORDS = setOf(
-        "class", "interface", "enum", "type", "fn", "local", "static", "export",
-        "import", "from", "as", "extends", "implements",
+        "class", "interface", "enum", "type", "fn", "local", "const", "static",
+        "export", "import", "from", "as", "extends", "implements",
     )
     val OPERATOR_KEYWORDS = setOf("and", "or", "not", "is")
     val SELF_KEYWORDS = setOf("self", "super")

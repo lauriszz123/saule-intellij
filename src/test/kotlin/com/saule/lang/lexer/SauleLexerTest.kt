@@ -184,8 +184,8 @@ class SauleLexerTest {
             "case", "when")) {
             assertEquals(word, T.KW_CONTROL, typeOf(word, word))
         }
-        for (word in listOf("class", "interface", "enum", "type", "fn", "local", "static", "export",
-            "import", "from", "as", "extends", "implements")) {
+        for (word in listOf("class", "interface", "enum", "type", "fn", "local", "const", "static",
+            "export", "import", "from", "as", "extends", "implements")) {
             assertEquals(word, T.KW_DECL, typeOf(word, word))
         }
         for (word in listOf("and", "or", "not", "is")) assertEquals(word, T.KW_OPERATOR, typeOf(word, word))

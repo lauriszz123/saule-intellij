@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.36
+
+### Added
+
+- Highlighting for `const`, which Saule 26.36 adds: `const LIMIT: integer = 8`, `export const NAME = "x"`, and `const` and `static const` fields.
+- Tests that the lexer and the indentation never fail on a file being edited. They run on every prefix of the shared programs, which is every state a file passes through while being typed out, and on the programs with any one character deleted. They also check that the lexer restarted at any token reads the same tokens to the end.
+
 ## 26.35
 
 ### Fixed

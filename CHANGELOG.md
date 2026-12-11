@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.37
+
+### Added
+
+- Highlighting for multi-line strings, which Saule 26.37 adds: `[[ … ]]`, and `[==[ … ]==]` that ends only at its own bracket. Block comments take the same levels, `--[==[ … ]==]`.
+
 ## 26.36
 
 ### Added

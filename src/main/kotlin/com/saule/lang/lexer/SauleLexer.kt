@@ -60,6 +60,13 @@ class SauleLexer : LexerBase() {
             // one that closes the literal.
             c == '"' || c == '\'' -> { scanString(c); currentToken = T.STRING }
 
+            // `[[ … ]]` and `[==[ … ]==]`: a multi-line string, the text as
+            // written. Before the operators, where `[` is a bracket.
+            c == '[' && longLevel(tokenStart) >= 0 -> {
+                tokenEnd = longEnd(tokenStart, longLevel(tokenStart))
+                currentToken = T.STRING
+            }
+
             c.isDigit() -> scanNumber()
 
             // A leading `.` followed by a digit is a float (e.g. `.5`); otherwise punctuation.
@@ -78,18 +85,41 @@ class SauleLexer : LexerBase() {
         while (tokenEnd < endOffset && buffer[tokenEnd].isWhitespace()) tokenEnd++
     }
 
-    private fun scanComment() {
-        if (peek(2) == '[' && peek(3) == '[') {
-            // Block comment: run to the matching `]]` or EOF.
-            var i = tokenStart + 4
-            while (i < endOffset) {
-                if (buffer[i] == ']' && i + 1 < endOffset && buffer[i + 1] == ']') {
-                    i += 2
-                    break
-                }
-                i++
+    /**
+     * The number of `=` in a long bracket opening at [at]: `[[` is 0, `[==[`
+     * is 2. -1 when the `[` there opens none, as `Lexer::long_open` says.
+     */
+    private fun longLevel(at: Int): Int {
+        if (at >= endOffset || buffer[at] != '[') return -1
+        var i = at + 1
+        while (i < endOffset && buffer[i] == '=') i++
+        return if (i < endOffset && buffer[i] == '[') i - at - 1 else -1
+    }
+
+    /**
+     * Where a long bracket opening at [at] with [level] `=` ends: past the
+     * `]` with as many `=` and a `]`, or at the end of the file when it is
+     * never closed.
+     */
+    private fun longEnd(at: Int, level: Int): Int {
+        var i = at + level + 2
+        while (i < endOffset) {
+            if (buffer[i] == ']') {
+                var j = i + 1
+                while (j < endOffset && buffer[j] == '=') j++
+                if (j - i - 1 == level && j < endOffset && buffer[j] == ']') return j + 1
             }
-            tokenEnd = i
+            i++
+        }
+        return endOffset
+    }
+
+    private fun scanComment() {
+        val level = longLevel(tokenStart + 2)
+        if (level >= 0) {
+            // Block comment, `--[[ … ]]` or `--[==[ … ]==]`: run to the
+            // bracket with as many `=`, or EOF.
+            tokenEnd = longEnd(tokenStart + 2, level)
             currentToken = T.BLOCK_COMMENT
         } else {
             // Line comment: run to end of line.

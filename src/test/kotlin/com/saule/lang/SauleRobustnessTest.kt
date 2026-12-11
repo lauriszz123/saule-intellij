@@ -99,13 +99,18 @@ class SauleRobustnessTest {
 
     @Test
     fun `a lexer restarted at any token reads the same tokens to the end`() {
-        // The editor relexes from the token an edit landed in, and the lexer
-        // says every boundary is a safe place to restart (its state is
-        // always 0), so every one of them has to be.
+        // The editor relexes from the last token before an edit whose state
+        // is 0, which the lexer says of every boundary outside a string, so
+        // every one of those has to be a safe place to restart.
         for ((name, text) in programs) {
             val whole = lex(text)
+            val lexer = SauleLexer()
+            lexer.start(text, 0, text.length, 0)
             for ((i, token) in whole.withIndex()) {
-                assertEquals("$name restarted at token $i", whole.subList(i, whole.size), lex(text, token.second))
+                if (lexer.state == 0) {
+                    assertEquals("$name restarted at token $i", whole.subList(i, whole.size), lex(text, token.second))
+                }
+                lexer.advance()
             }
         }
     }

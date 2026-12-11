@@ -23,6 +23,10 @@ class SauleSyntaxHighlighter : SyntaxHighlighterBase() {
         val LINE_COMMENT = key("SAULE_LINE_COMMENT", D.LINE_COMMENT)
         val BLOCK_COMMENT = key("SAULE_BLOCK_COMMENT", D.BLOCK_COMMENT)
         val STRING = key("SAULE_STRING", D.STRING)
+        // The `${` and `}` of a value in a string, coloured as Kotlin colours
+        // its own string templates.
+        val INTERPOLATION = key("SAULE_INTERPOLATION", D.VALID_STRING_ESCAPE)
+        val FORMAT_SPEC = key("SAULE_FORMAT_SPEC", D.VALID_STRING_ESCAPE)
         val NUMBER = key("SAULE_NUMBER", D.NUMBER)
         val KEYWORD = key("SAULE_KEYWORD", D.KEYWORD)
         val DECL_KEYWORD = key("SAULE_DECL_KEYWORD", D.KEYWORD)
@@ -48,6 +52,8 @@ class SauleSyntaxHighlighter : SyntaxHighlighterBase() {
             T.LINE_COMMENT to LINE_COMMENT,
             T.BLOCK_COMMENT to BLOCK_COMMENT,
             T.STRING to STRING,
+            T.INTERPOLATION to INTERPOLATION,
+            T.FORMAT_SPEC to FORMAT_SPEC,
             T.INTEGER to NUMBER,
             T.FLOAT to NUMBER,
             T.KW_CONTROL to KEYWORD,

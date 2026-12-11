@@ -14,6 +14,12 @@ import com.saule.lang.lexer.SauleTokenTypes as T
  * exists only to drive editor colouring, brace matching and commenting.
  *
  * Mirrors the token rules in `crates/saule-lexer/src/lib.rs`.
+ *
+ * A quoted string with a `${…}` in it is several tokens: [T.STRING] for the
+ * text around each value, quotes included, [T.INTERPOLATION] for each `${`
+ * and `}`, the value's own tokens, and [T.FORMAT_SPEC] for a `:spec`. The
+ * values open, innermost last, are a stack; the state is 0 only outside
+ * every string, so the editor restarts lexing only there.
  */
 class SauleLexer : LexerBase() {
 
@@ -23,15 +29,31 @@ class SauleLexer : LexerBase() {
     private var tokenEnd = 0
     private var currentToken: IElementType? = null
 
+    /** The quote of the string each open `${…}` sits in, innermost last. */
+    private val valueQuotes = ArrayList<Char>()
+
+    /** How many brackets are open in each of those values, so the `}` of a
+     *  table is not taken for the one that ends the value. */
+    private val valueDepths = ArrayList<Int>()
+
+    /** The quote of the string whose text comes next, or [NONE]. */
+    private var inString = NONE
+
+    /** The state where the current token starts, as [getState] reports it. */
+    private var stateAtStart = 0
+
     override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
         this.buffer = buffer
         this.endOffset = endOffset
         this.tokenStart = startOffset
         this.tokenEnd = startOffset
+        valueQuotes.clear()
+        valueDepths.clear()
+        inString = NONE
         advance()
     }
 
-    override fun getState(): Int = 0
+    override fun getState(): Int = stateAtStart
     override fun getTokenType(): IElementType? = currentToken
     override fun getTokenStart(): Int = tokenStart
     override fun getTokenEnd(): Int = tokenEnd
@@ -43,12 +65,45 @@ class SauleLexer : LexerBase() {
 
     override fun advance() {
         tokenStart = tokenEnd
+        stateAtStart = if (inString == NONE && valueQuotes.isEmpty()) 0 else 1
         if (tokenStart >= endOffset) {
             currentToken = null
             return
         }
 
         val c = buffer[tokenStart]
+
+        // A quoted string ends with its line, and the values open in it too.
+        if (c == '\n') {
+            inString = NONE
+            valueQuotes.clear()
+            valueDepths.clear()
+        }
+
+        // The string's text goes on after a value, spaces included.
+        if (inString != NONE) {
+            scanString(inString, tokenStart)
+            return
+        }
+
+        // Inside a `${…}`, a `}` with no bracket open ends the value, and a
+        // `:` with none open starts its format, which runs to that `}`.
+        val top = valueDepths.lastIndex
+        if (top >= 0 && valueDepths[top] == 0) {
+            if (c == '}') {
+                valueDepths.removeAt(top)
+                inString = valueQuotes.removeAt(top)
+                emit(1, T.INTERPOLATION)
+                return
+            }
+            if (c == ':') {
+                var i = tokenStart + 1
+                while (i < endOffset && buffer[i] != '}' && buffer[i] != '\n') i++
+                tokenEnd = i
+                currentToken = T.FORMAT_SPEC
+                return
+            }
+        }
 
         when {
             c.isWhitespace() -> { scanWhitespace(); currentToken = TokenType.WHITE_SPACE }
@@ -58,7 +113,7 @@ class SauleLexer : LexerBase() {
 
             // Both quote styles, as in Lua; the opening quote is the only
             // one that closes the literal.
-            c == '"' || c == '\'' -> { scanString(c); currentToken = T.STRING }
+            c == '"' || c == '\'' -> scanString(c, tokenStart + 1)
 
             // `[[ … ]]` and `[==[ … ]==]`: a multi-line string, the text as
             // written. Before the operators, where `[` is a bracket.
@@ -130,10 +185,30 @@ class SauleLexer : LexerBase() {
         }
     }
 
-    private fun scanString(quote: Char) {
-        var i = tokenStart + 1
+    /**
+     * A quoted string's text from [from] up to its closing quote, a `${`, or
+     * the end of the line, as `Lexer::string` reads it: `\${` is text, and a
+     * `$` not before a `{` is just a `$`. A `${` met before any text is read
+     * is its own token, and opens a value.
+     */
+    private fun scanString(quote: Char, from: Int) {
+        currentToken = T.STRING
+        var i = from
         while (i < endOffset) {
             val ch = buffer[i]
+            if (ch == '$' && i + 1 < endOffset && buffer[i + 1] == '{') {
+                if (i > tokenStart) {
+                    inString = quote
+                    tokenEnd = i
+                    return
+                }
+                valueQuotes.add(quote)
+                valueDepths.add(0)
+                inString = NONE
+                tokenEnd = i + 2
+                currentToken = T.INTERPOLATION
+                return
+            }
             when (ch) {
                 '\\' -> i += 2            // skip the escaped char
                 quote -> { i++; break }  // closing quote
@@ -141,6 +216,7 @@ class SauleLexer : LexerBase() {
                 else -> i++
             }
         }
+        inString = NONE
         tokenEnd = i.coerceAtMost(endOffset)
     }
 
@@ -345,9 +421,20 @@ class SauleLexer : LexerBase() {
     private fun emit(len: Int, type: IElementType) {
         tokenEnd = (tokenStart + len).coerceAtMost(endOffset)
         currentToken = type
+        // Brackets inside a `${…}` are counted, so only its own `}` ends it.
+        val top = valueDepths.lastIndex
+        if (top >= 0) {
+            when (type) {
+                T.LPAREN, T.LBRACE, T.LBRACKET -> valueDepths[top] = valueDepths[top] + 1
+                T.RPAREN, T.RBRACE, T.RBRACKET -> valueDepths[top] = valueDepths[top] - 1
+            }
+        }
     }
 
     private companion object {
+        /** No string's text comes next. */
+        const val NONE = '\u0000'
+
         fun isIdentStart(c: Char) = c == '_' || c.isLetter()
         fun isIdentPart(c: Char) = c == '_' || c.isLetterOrDigit()
 

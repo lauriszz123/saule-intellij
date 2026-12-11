@@ -48,7 +48,7 @@ class SauleColorSettingsPage : ColorSettingsPage {
             local total: float = float(3) / 2.0
 
             for i: integer in {1, 2, 3} do
-                printf("hit %d\n", i)
+                println("hit ${'$'}{i} of ${'$'}{total:.1f}\n")
             end
 
             local label: string = match w.health
@@ -69,6 +69,8 @@ class SauleColorSettingsPage : ColorSettingsPage {
             AttributesDescriptor("Keywords//self / super", SauleSyntaxHighlighter.SELF_KEYWORD),
             AttributesDescriptor("Keywords//Primitive type", SauleSyntaxHighlighter.PRIMITIVE_TYPE),
             AttributesDescriptor("Literals//String", SauleSyntaxHighlighter.STRING),
+            AttributesDescriptor("Literals//Value in a string (\${ })", SauleSyntaxHighlighter.INTERPOLATION),
+            AttributesDescriptor("Literals//Format of a value in a string", SauleSyntaxHighlighter.FORMAT_SPEC),
             AttributesDescriptor("Literals//Number", SauleSyntaxHighlighter.NUMBER),
             AttributesDescriptor("Literals//Constant (true/false/nil)", SauleSyntaxHighlighter.CONSTANT),
             AttributesDescriptor("Identifiers//Identifier", SauleSyntaxHighlighter.IDENTIFIER),

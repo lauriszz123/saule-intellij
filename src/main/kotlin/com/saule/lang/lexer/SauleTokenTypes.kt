@@ -25,6 +25,10 @@ object SauleTokenTypes {
     @JvmField val STRING = SauleTokenType("STRING")
     @JvmField val INTEGER = SauleTokenType("INTEGER")
     @JvmField val FLOAT = SauleTokenType("FLOAT")
+    /** The `${` and `}` around a value in a quoted string. */
+    @JvmField val INTERPOLATION = SauleTokenType("INTERPOLATION")
+    /** A value's `:spec`, as in `${price:.2f}`. */
+    @JvmField val FORMAT_SPEC = SauleTokenType("FORMAT_SPEC")
 
     // Keyword buckets (each gets its own colour on the settings page)
     @JvmField val KW_CONTROL = SauleTokenType("KW_CONTROL")       // if, for, match, return …

@@ -41,6 +41,8 @@ class SauleLexerTest {
         T.LINE_COMMENT, T.BLOCK_COMMENT -> "comment"
         T.STRING -> "string"
         T.INTEGER -> "integer"
+        T.INTERPOLATION -> "interp"
+        T.FORMAT_SPEC -> "format"
         T.FLOAT -> "float"
         T.CONSTANT -> "constant"
         T.KW_CONTROL, T.KW_DECL, T.KW_OPERATOR, T.KW_SELF -> "keyword"
@@ -223,17 +225,40 @@ class SauleLexerTest {
     }
 
     @Test
+    fun `a value in a string is code between its own braces`() {
+        // A table's `}` inside the value does not end it.
+        assertEquals(
+            listOf("string \"a ", "interp \${", "op {", "integer 1", "op }", "op [", "integer 1",
+                "op ]", "op !", "interp }", "string  b\""),
+            kindsOf("\"a \${ {1}[1]! } b\""),
+        )
+        // A `:` inside brackets is the call's, one outside them the format.
+        assertEquals(T.FORMAT_SPEC, typeOf("\"\${f(a: x):.2f}\"", ":.2f"))
+        assertEquals(T.IDENTIFIER, typeOf("\"\${f(a: x):.2f}\"", "x"))
+        // `\${` is text, and so is a `$` alone.
+        assertEquals(listOf("string \"\\\${end} \$5\""), kindsOf("\"\\\${end} \$5\""))
+        // A string that ends with its line leaves no value open behind it.
+        assertEquals(T.KW_CONTROL, typeOf("\"\${x\nend", "end"))
+        assertEquals(T.KW_CONTROL, typeOf("\"\${x}\nend", "end"))
+    }
+
+    @Test
     fun `a lexer started in the middle of a file reads the same tokens`() {
-        // The editor relexes from wherever an edit landed.
+        // The editor relexes from the last token before an edit whose state
+        // is the initial one; inside a string with a `${…}` it is not.
         val source = javaClass.getResource("/tokens.sau")!!.readText()
         val whole = ArrayList<Triple<IElementType, Int, Int>>()
+        val restartable = ArrayList<Int>()
         val lexer = SauleLexer()
         lexer.start(source, 0, source.length, 0)
         while (lexer.tokenType != null) {
+            if (lexer.state == 0) restartable.add(whole.size)
             whole.add(Triple(lexer.tokenType!!, lexer.tokenStart, lexer.tokenEnd))
             lexer.advance()
         }
-        for (from in whole.indices step 37) {
+        val inStrings = whole.indices.filter { it !in restartable }.map { source.substring(whole[it].second, whole[it].third) }
+        assertTrue("the parts of an interpolated string are not restart points: $inStrings", "\${" in inStrings && ":03d" in inStrings)
+        for (from in restartable) {
             val restarted = SauleLexer()
             restarted.start(source, whole[from].second, source.length, 0)
             for (i in from until minOf(from + 40, whole.size)) {

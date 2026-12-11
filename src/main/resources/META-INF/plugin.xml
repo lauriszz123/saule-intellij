@@ -19,6 +19,11 @@
           <code>[[ … ]]</code>, and <code>[==[ … ]==]</code> that ends only at its
           own bracket. Block comments take the same levels,
           <code>--[==[ … ]==]</code>.</li>
+          <li>Highlighting for string interpolation:
+          <code>"${name} has ${hp} HP"</code>. The code inside <code>${…}</code>
+          is coloured as code, and a format such as <code>${price:.2f}</code> is
+          marked. Both have their own entry under Settings ▸ Editor ▸ Color
+          Scheme ▸ Saule.</li>
         </ul>
     ]]></change-notes>
 

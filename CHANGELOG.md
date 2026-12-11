@@ -1,16 +1,11 @@
 # Changelog
 
-## 26.38
-
-### Added
-
-- Highlighting for string interpolation, which Saule 26.38 adds: `"${name} has ${hp} HP"`. The code inside `${…}` is coloured as code, strings and tables in it included, and a format such as `${price:.2f}` is marked. Both have their own entry under Settings ▸ Editor ▸ Color Scheme ▸ Saule. `\${` stays text, and `[[ … ]]` strings never interpolate.
-
 ## 26.37
 
 ### Added
 
 - Highlighting for multi-line strings, which Saule 26.37 adds: `[[ … ]]`, and `[==[ … ]==]` that ends only at its own bracket. Block comments take the same levels, `--[==[ … ]==]`.
+- Highlighting for string interpolation, which Saule 26.37 adds: `"${name} has ${hp} HP"`. The code inside `${…}` is coloured as code, strings and tables in it included, and a format such as `${price:.2f}` is marked. Both have their own entry under Settings ▸ Editor ▸ Color Scheme ▸ Saule. `\${` stays text, and `[[ … ]]` strings never interpolate.
 
 ## 26.36
 

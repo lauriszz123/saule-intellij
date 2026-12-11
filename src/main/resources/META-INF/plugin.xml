@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.saule.lang</id>
     <name>Saule</name>
-    <version>26.36</version>
+    <version>26.37</version>
     <vendor url="https://github.com/lauriszz123/saule">Saule</vendor>
 
     <description><![CDATA[
@@ -15,12 +15,10 @@
 
     <change-notes><![CDATA[
         <ul>
-          <li>Built for Saule 26.36. Highlighting for <code>const</code>:
-          <code>const LIMIT: integer = 8</code>, <code>export const NAME = "x"</code>,
-          and <code>const</code> and <code>static const</code> fields.</li>
-          <li>The highlighting and Enter's indentation are tested on every state a
-          file passes through while it is typed out, and with any one character
-          deleted, so a half-written line can't raise an IDE error.</li>
+          <li>Built for Saule 26.37. Highlighting for multi-line strings:
+          <code>[[ … ]]</code>, and <code>[==[ … ]==]</code> that ends only at its
+          own bracket. Block comments take the same levels,
+          <code>--[==[ … ]==]</code>.</li>
         </ul>
     ]]></change-notes>
 

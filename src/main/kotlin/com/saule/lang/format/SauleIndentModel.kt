@@ -198,51 +198,9 @@ object SauleIndentModel {
      * for a line that is already (partly) typed as well as for an empty one.
      */
     fun indentForLine(text: CharSequence, lineStart: Int, lineEnd: Int): SauleIndent {
-        val stack = ArrayList<Frame>()
         val all = tokens(text, lineEnd)
+        val (stack, firstOnLine, previousStart) = walk(text, all, lineStart, null)
 
-        var firstOnLine: String? = null
-        var previous: String? = null
-        var beforePrevious: String? = null
-        var previousStart = 0
-        // Inside `type Name = …`, where every `fn` is a type and opens
-        // nothing. An alias is one line and begins it — `type`, or
-        // `export type` — so this lasts until the next line break.
-        var inAlias = false
-        // One entry per bracket still open, true where it is the parameter
-        // list of a function *type*. Everything inside such a list is a type
-        // as well, so a `fn` there opens nothing either:
-        // `open: fn(string, fn(string) -> nil)`.
-        val typeLists = ArrayList<Boolean>()
-        var lastFnWasType = false
-        for (index in all.indices) {
-            val (word, start) = all[index]
-            val newLine = (previousStart until start).any { text[it] == '\n' }
-            if (newLine) settleBrackets(stack)
-            if (start >= lineStart) {
-                firstOnLine = word
-                break
-            }
-            if (newLine || previous == null) inAlias = false
-            if (word == "type" && (newLine || previous == null || previous == "export")) {
-                inAlias = true
-            }
-            val inTypeList = typeLists.lastOrNull() == true
-            val depth = stack.size
-            val typeOnly = inAlias || inTypeList ||
-                (word == "fn" && previous == ":" && listClosesOnLine(text, all, index))
-            apply(word, previous, beforePrevious, stack, newLine, typeOnly)
-            when {
-                // A `fn` that opened nothing was read as a type.
-                word == "fn" -> lastFnWasType = stack.size == depth
-                word in OPEN_BRACKETS ->
-                    typeLists.add(inTypeList || (previous == "fn" && lastFnWasType))
-                word in CLOSE_BRACKETS -> if (typeLists.isNotEmpty()) typeLists.removeLast()
-            }
-            beforePrevious = previous
-            previous = word
-            previousStart = start
-        }
         // A line with nothing on it yet, which is every line Enter has just
         // made. No token of its own came by to say that the line before it
         // had ended, so say it here: `f({` and Enter is one level in, as it
@@ -276,6 +234,86 @@ object SauleIndentModel {
             (blocks - blockDedent).coerceAtLeast(0),
             (brackets - bracketDedent).coerceAtLeast(0),
         )
+    }
+
+    /** Where [walk] stopped: the frames open, the word it stopped at, and where the last word read began. */
+    private data class Walked(val stack: ArrayList<Frame>, val firstOnLine: String?, val previousStart: Int)
+
+    /**
+     * Read [all] up to the first word at or after [lineStart], keeping the
+     * frames open. [onLineStart] is told of each word that begins a line
+     * before it is read, with the frames open there.
+     */
+    private fun walk(
+        text: CharSequence,
+        all: List<Word>,
+        lineStart: Int,
+        onLineStart: ((Int, List<Frame>) -> Unit)?,
+    ): Walked {
+        val stack = ArrayList<Frame>()
+        var firstOnLine: String? = null
+        var previous: String? = null
+        var beforePrevious: String? = null
+        var previousStart = 0
+        // Inside `type Name = …`, where every `fn` is a type and opens
+        // nothing. An alias is one line and begins it — `type`, or
+        // `export type` — so this lasts until the next line break.
+        var inAlias = false
+        // One entry per bracket still open, true where it is the parameter
+        // list of a function *type*. Everything inside such a list is a type
+        // as well, so a `fn` there opens nothing either:
+        // `open: fn(string, fn(string) -> nil)`.
+        val typeLists = ArrayList<Boolean>()
+        var lastFnWasType = false
+        for (index in all.indices) {
+            val (word, start) = all[index]
+            val newLine = (previousStart until start).any { text[it] == '\n' }
+            if (newLine) settleBrackets(stack)
+            if (start >= lineStart) {
+                firstOnLine = word
+                break
+            }
+            if (newLine || previous == null) onLineStart?.invoke(start, stack)
+            if (newLine || previous == null) inAlias = false
+            if (word == "type" && (newLine || previous == null || previous == "export")) {
+                inAlias = true
+            }
+            val inTypeList = typeLists.lastOrNull() == true
+            val depth = stack.size
+            val typeOnly = inAlias || inTypeList ||
+                (word == "fn" && previous == ":" && listClosesOnLine(text, all, index))
+            apply(word, previous, beforePrevious, stack, newLine, typeOnly)
+            when {
+                // A `fn` that opened nothing was read as a type.
+                word == "fn" -> lastFnWasType = stack.size == depth
+                word in OPEN_BRACKETS ->
+                    typeLists.add(inTypeList || (previous == "fn" && lastFnWasType))
+                word in CLOSE_BRACKETS -> if (typeLists.isNotEmpty()) typeLists.removeLast()
+            }
+            beforePrevious = previous
+            previous = word
+            previousStart = start
+        }
+        return Walked(stack, firstOnLine, previousStart)
+    }
+
+    /**
+     * How deep each line of [text] is, by the offset of its first word: the
+     * blocks around it, and the brackets still open around it.
+     *
+     * One pass over the file, where [indentForLine] asks about one line; the
+     * test finder ([com.saule.lang.test.SauleTests]) uses it to tell which
+     * `describe` a test is in.
+     */
+    fun lineDepths(text: CharSequence): Map<Int, SauleIndent> {
+        val out = LinkedHashMap<Int, SauleIndent>()
+        walk(text, tokens(text, text.length), Int.MAX_VALUE) { start, stack ->
+            out[start] = SauleIndent(
+                stack.count { it == Frame.BLOCK || it == Frame.INTERFACE || it == Frame.CASE },
+                stack.count { isBracket(it) },
+            )
+        }
+        return out
     }
 
     /** A token that matters to the block structure: its text and where it starts. */

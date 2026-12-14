@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.saule.lang</id>
     <name>Saule</name>
-    <version>26.37</version>
+    <version>26.39</version>
     <vendor url="https://github.com/lauriszz123/saule">Saule</vendor>
 
     <description><![CDATA[
@@ -128,7 +128,28 @@
             implementation="com.saule.lang.run.SauleRunConfigurationType"/>
         <runConfigurationProducer
             implementation="com.saule.lang.run.SauleRunConfigurationProducer"/>
+
+        <!-- Tests: `saule test`, its results as a tree, and a run marker
+             beside each test and group. -->
+        <configurationType
+            implementation="com.saule.lang.test.SauleTestConfigurationType"/>
+        <runConfigurationProducer
+            implementation="com.saule.lang.test.SauleTestConfigurationProducer"/>
+        <runLineMarkerContributor
+            language="Saule"
+            implementationClass="com.saule.lang.test.SauleTestLineMarker"/>
     </extensions>
+
+    <!-- The commands behind saule-lsp's run lenses. LSP4IJ runs the action
+         whose id is the command's name. -->
+    <actions>
+        <action id="saule.runTest"
+                class="com.saule.lang.test.SauleRunTestAction"
+                text="Run Saule Test"/>
+        <action id="saule.runTestFile"
+                class="com.saule.lang.test.SauleRunTestFileAction"
+                text="Run Saule Tests in File"/>
+    </actions>
 
     <!-- LSP4IJ: register and map the saule-lsp server. -->
     <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">

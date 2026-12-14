@@ -304,8 +304,40 @@ class SauleLexer : LexerBase() {
             text in T.PRIMITIVE_TYPES -> T.PRIMITIVE_TYPE
             text[0].isUpperCase() -> T.TYPE_REF                  // PascalCase → class/interface/enum/module
             followedByCallParen(i) -> T.FUNCTION_CALL
+            followedByTrailingBlock(text, i) -> T.FUNCTION_CALL
             else -> T.IDENTIFIER
         }
+    }
+
+    /**
+     * True if the name ending at [from] is called with a trailing block and
+     * no parentheses, as tests are written: `test "adds" do`, `describe "Cart"
+     * do`, and the hooks `before do` and `after do`.
+     *
+     * Only a quoted string may stand between the name and its `do`, and only
+     * `before` and `after` may have nothing there: `while running do` is a
+     * loop, and `running` no call.
+     */
+    private fun followedByTrailingBlock(name: String, from: Int): Boolean {
+        var j = skipBlanks(from)
+        if (j >= endOffset) return false
+        val quote = buffer[j]
+        if (quote == '"' || quote == '\'') {
+            if (j == from) return false
+            j++
+            while (j < endOffset && buffer[j] != quote) {
+                if (buffer[j] == '\n') return false
+                if (buffer[j] == '\\') j++
+                j++
+            }
+            if (j >= endOffset) return false
+            j = skipBlanks(j + 1)
+        } else if (name != "before" && name != "after") {
+            return false
+        }
+        if (j == from) return false
+        return j + 2 <= endOffset && buffer[j] == 'd' && buffer[j + 1] == 'o' &&
+            (j + 2 == endOffset || !isIdentPart(buffer[j + 2]))
     }
 
     /**

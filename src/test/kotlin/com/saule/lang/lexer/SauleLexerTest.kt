@@ -211,6 +211,20 @@ class SauleLexerTest {
     }
 
     @Test
+    fun `tests and their hooks are calls, written without parentheses`() {
+        assertEquals(T.FUNCTION_CALL, typeOf("test \"adds\" do", "test"))
+        assertEquals(T.FUNCTION_CALL, typeOf("describe 'Cart' do", "describe"))
+        assertEquals(T.FUNCTION_CALL, typeOf("  before do", "before"))
+        assertEquals(T.FUNCTION_CALL, typeOf("after do", "after"))
+        assertEquals(T.FUNCTION_CALL, typeOf("test \"says \\\"hi\\\"\" do", "test"))
+        // A loop's condition is no call, nor a name before a string that has no `do`.
+        assertEquals(T.IDENTIFIER, typeOf("while running do", "running"))
+        assertEquals(T.IDENTIFIER, typeOf("afterwards do", "afterwards"))
+        assertEquals(T.IDENTIFIER, typeOf("test \"adds\"", "test"))
+        assertEquals(T.IDENTIFIER, typeOf("test \"adds\ndo\"", "test"))
+    }
+
+    @Test
     fun `a word after a dot is a member's name, whatever it spells`() {
         assertEquals(T.FUNCTION_CALL, typeOf("String.match(s, p)", "match"))
         assertEquals(T.IDENTIFIER, typeOf("return range.end", "end"))

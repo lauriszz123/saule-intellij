@@ -6,7 +6,8 @@ JetBrains plugin for the [Saule](https://github.com/lauriszz123/saule)
 programming language (`.sau`): native **syntax highlighting**, the full
 **`saule-lsp` language server** (diagnostics, hover, go-to-definition, find
 usages, document symbols, inlay hints, signature help, and formatting), plus
-**New Project scaffolding** and **Run configurations**.
+**New Project scaffolding**, **Run configurations**, and **tests** run from
+the gutter with their results as a tree.
 
 Works in **IntelliJ IDEA Community and Ultimate** (and other JetBrains IDEs),
 because it rides on the open-source [LSP4IJ][lsp4ij] client rather than the
@@ -48,6 +49,30 @@ with `SAULE_PATH` / `-Dsaule.path=`):
 * **Run ▸ Edit Configurations… ▸ + ▸ Saule** to create one by hand. Leave
   *Script file* empty for project mode; set it for single-file mode. *Program
   arguments* are forwarded to the script via `Os.args()`.
+
+## Tests
+
+Tests are run with `saule test` (see the Testing page of the Saule
+documentation):
+
+* **A ▶ beside each `test` and `describe`** in the gutter runs that test or
+  group alone (`saule test FILE --filter NAME --exact`). Its icon shows how
+  the test went the last time it ran.
+* **Right-click ▸ Run** in a file with tests runs the test or group the caret
+  is in, or the whole file when the caret is outside them; on the `tests`
+  folder or the project folder in the Project view it runs all of them. In a
+  file with tests this takes the place of running the file as a program.
+* **Run ▸ Edit Configurations… ▸ + ▸ Saule Test** to make one by hand: a file
+  or folder, a test or group by its full name (`Cart › adds`), and *Update
+  snapshots* for `--update-snapshots`.
+* Results show as a tree of files, groups and tests in the Run tool window,
+  each failure with what `saule test` says of it. Double-click jumps to the
+  test.
+* The language server's **▶ Run test** lenses above each test run the same
+  configuration.
+
+`test "name" do`, `describe`, `before do` and `after do` are highlighted as
+the calls they are.
 
 The server has no semantic-token support, so highlighting is done client-side by
 a hand-written lexer that mirrors `crates/saule-lexer` in the language
@@ -279,6 +304,8 @@ saule-intellij/
 │  │  ├─ format/        SauleIndentModel + LineIndentProvider + FormatOnSave
 │  │  ├─ lexer/         SauleLexer + SauleTokenTypes
 │  │  ├─ highlight/     SyntaxHighlighter (+factory) + ColorSettingsPage
+│  │  ├─ test/          finding tests, Saule Test configuration, results tree,
+│  │  │                 gutter markers, the lens commands
 │  │  └─ lsp/           SauleLanguageServerFactory + SauleLspLocator
 │  └─ resources/
 │     ├─ META-INF/plugin.xml

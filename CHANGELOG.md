@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.39
+
+### Added
+
+- Tests, run with `saule test`. A ▶ in the gutter beside each `test` and `describe` runs that test or group alone, with an icon for how it went last time. Right-click ▸ Run runs the test the caret is in, a file's tests, or a folder's.
+- A Saule Test run configuration: a file or folder, a test or group by its full name, and *Update snapshots*. Results show as a tree of files, groups and tests, each failure with what `saule test` says of it, and double-click jumps to the test.
+- The language server's ▶ Run test and Run all tests in file lenses run the same configuration.
+- Highlighting for calls written with a trailing block and no parentheses, as tests are: `test "adds" do`, `describe "Cart" do`, `before do`, `after do`.
+
 ## 26.37
 
 ### Added

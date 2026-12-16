@@ -15,15 +15,22 @@
 
     <change-notes><![CDATA[
         <ul>
-          <li>Built for Saule 26.37. Highlighting for multi-line strings:
-          <code>[[ … ]]</code>, and <code>[==[ … ]==]</code> that ends only at its
-          own bracket. Block comments take the same levels,
-          <code>--[==[ … ]==]</code>.</li>
-          <li>Highlighting for string interpolation:
-          <code>"${name} has ${hp} HP"</code>. The code inside <code>${…}</code>
-          is coloured as code, and a format such as <code>${price:.2f}</code> is
-          marked. Both have their own entry under Settings ▸ Editor ▸ Color
-          Scheme ▸ Saule.</li>
+          <li>Built for Saule 26.39. Tests, run with <code>saule test</code>: a ▶
+          in the gutter beside each <code>test</code> and <code>describe</code>
+          runs that test or group alone, with an icon for how it went last
+          time. Right-click ▸ Run runs the test the caret is in, a file's
+          tests, or a folder's.</li>
+          <li>A Saule Test run configuration: a file or folder, a test or group
+          by its full name, and <i>Update snapshots</i>. Results show as a tree
+          of files, groups and tests, each failure with what
+          <code>saule test</code> says of it; double-click jumps to the
+          test.</li>
+          <li>The language server's ▶ Run test and Run all tests in file lenses
+          run the same configuration.</li>
+          <li>Highlighting for calls written with a trailing block and no
+          parentheses, as tests are: <code>test "adds" do</code>,
+          <code>describe "Cart" do</code>, <code>before do</code>,
+          <code>after do</code>.</li>
         </ul>
     ]]></change-notes>
 
